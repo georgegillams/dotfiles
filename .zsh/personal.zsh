@@ -81,7 +81,18 @@ if [[ $setup_type == "PERSONAL_SETUP_PROFILE_1" ]]; then
 
   alias gwa='clone-and-cd-personal georgegillams webapp-boilerplate'
   alias gwa-nuke='cd ~/Documents/github.com/georgegillams/ && sudo rm -rf webapp-boilerplate && git clone git@github.com:georgegillams/webapp-boilerplate.git'
-  alias gwa-start-transpile-watch-in-new-tab="osascript -e 'tell application \"iTerm\" to activate' -e 'tell application \"System Events\" to tell process \"iTerm\" to keystroke \"t\" using command down' -e 'tell application \"System Events\" to tell process \"iTerm\" to keystroke \"gwa && yarn gg-webapp-transpile:watch\"' -e 'tell application \"System Events\" to tell process \"iTerm\" to key code 52'"
+  function gwa-start-transpile-watch-in-new-tab() {
+    if [[ -n "$REX_BLOCK" ]]; then
+      # Keep focus here so that the caller's next command (e.g. yarn dev) stays in view
+      local block
+      block=$(rex window new --focus=false --json | jq -er '.block_ids[0]') || return 1
+      # Give the new shell time to start before typing into it
+      sleep 1
+      rex send -b "$block" 'gwa && yarn gg-webapp-transpile:watch' && rex send-key -b "$block" enter
+      return
+    fi
+    osascript -e 'tell application "iTerm" to activate' -e 'tell application "System Events" to tell process "iTerm" to keystroke "t" using command down' -e 'tell application "System Events" to tell process "iTerm" to keystroke "gwa && yarn gg-webapp-transpile:watch"' -e 'tell application "System Events" to tell process "iTerm" to key code 52'
+  }
   alias gwa-start='gwa && gwa-start-transpile-watch-in-new-tab && yarn dev'
   alias gwas='gwa && PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true yarn gg-webapp-install && PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true yarn install && yarn prebuild'
   alias gwa-live-build='gwa && yarn gg-webapp-transpile && yarn gg-webapp-transpile:live'

@@ -2,21 +2,55 @@
 
 alias whence-function='echo "use declare -f FUNC"'
 
-alias duplicate-tab='open . -a iterm'
+# Rex sets REX_BIN_DIR but doesn't always put the rex CLI on PATH
+if [[ -n "$REX_BIN_DIR" ]] && ! command -v rex &>/dev/null; then
+  path=("$REX_BIN_DIR" $path)
+fi
+
+function duplicate-tab() {
+  if [[ -n "$REX_BLOCK" ]]; then
+    rex window new -c "$PWD"
+  else
+    open . -a iterm
+  fi
+}
+
+# Prefixes a command with switching to the current INSTANCE, if one is set
+function _with-instance-prefix() {
+  if [[ -n "$INSTANCE" ]]; then
+    # The new shell parses this line, so the instance name must be quoted for it
+    print -r -- "set-instance ${(q)INSTANCE} && $1"
+  else
+    print -r -- "$1"
+  fi
+}
+
+# Types a command into a fresh Rex shell and presses Enter, as the iTerm path does,
+# so the shell survives the command exiting and the command lands in its history
+function _rex-type-command() {
+  local block="$1"
+  local command="$2"
+  # Give the new shell time to start before typing into it
+  sleep 1
+  rex send -b "$block" "$command" && rex send-key -b "$block" enter
+}
 
 # Usage: run-in-new-iterm some-command
 # The command is passed via argv rather than interpolated into the AppleScript,
 # so quotes and backslashes in it need no escaping.
 # If INSTANCE is set, the new window is switched to the same instance first.
+# Inside Rex (REX_BLOCK set), a new Rex window (tab) is opened instead of iTerm.
 function run-in-new-iterm() {
   if [[ $# -eq 0 ]]; then
     echo "Usage: run-in-new-iterm <command> [args...]" >&2
     return 1
   fi
-  local command="$*"
-  if [[ -n "$INSTANCE" ]]; then
-    # The new shell parses this line, so the instance name must be quoted for it
-    command="set-instance ${(q)INSTANCE} && $command"
+  local command="$(_with-instance-prefix "$*")"
+  if [[ -n "$REX_BLOCK" ]]; then
+    local block
+    block=$(rex window new -c "$PWD" --json | jq -er '.block_ids[0]') || return 1
+    _rex-type-command "$block" "$command"
+    return
   fi
   osascript - "$command" <<'APPLESCRIPT'
 on run argv
@@ -32,6 +66,25 @@ on run argv
     end tell
 end run
 APPLESCRIPT
+}
+
+# Usage: run-in-split-view some-command
+# Inside Rex (REX_BLOCK set), splits the current pane and runs the command in the new
+# pane on the right. Elsewhere, falls back to run-in-new-iterm.
+# If INSTANCE is set, the new pane is switched to the same instance first.
+function run-in-split-view() {
+  if [[ $# -eq 0 ]]; then
+    echo "Usage: run-in-split-view <command> [args...]" >&2
+    return 1
+  fi
+  if [[ -z "$REX_BLOCK" ]]; then
+    run-in-new-iterm "$@"
+    return
+  fi
+  local command="$(_with-instance-prefix "$*")"
+  local block
+  block=$(rex split -b "$REX_BLOCK" --split=right -c "$PWD" --json | jq -er '.block_ids[0]') || return 1
+  _rex-type-command "$block" "$command"
 }
 
 alias system-wifi-off='networksetup -setairportpower Wi-Fi off'

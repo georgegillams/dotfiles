@@ -40,6 +40,9 @@ echo "ALTERNATIVELY, LOAD SETTINGS FROM CLOUD FILE"
 echo "Press enter when complete"
 read
 
+# Link Rex so that it can be run from CLI
+ln -sfh "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex" ~/.local/bin/rex
+
 echo "Chorder => https://github.com/georgegillams/chorder#download"
 open "https://github.com/georgegillams/chorder#download"
 echo "Press any key once complete"

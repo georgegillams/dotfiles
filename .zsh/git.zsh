@@ -329,14 +329,21 @@ function _instance-title() {
   fi
 }
 
-# Wrap oh-my-zsh's `title` so tab/window titles are prefixed with the current INSTANCE
+# Wrap oh-my-zsh's `title` so tab/window titles are prefixed with the current INSTANCE.
+# Rex ignores the tab title (OSC 1) and names its tabs from the window title (OSC 2),
+# so inside Rex the tab title is sent as the window title too.
 if (( $+functions[title] )) && (( ! $+functions[_omz_title] )); then
   functions -c title _omz_title
   function title {
+    local tab_title="$1"
+    local window_title="${2:-$1}"
+    if [[ -n "$REX_BLOCK" ]]; then
+      window_title="$tab_title"
+    fi
     if [[ -n "$INSTANCE" ]]; then
-      local tab_title="$1"
-      local window_title="${2:-$1}"
       _omz_title "$(_instance-title "$tab_title")" "$(_instance-title "$window_title")"
+    elif [[ -n "$REX_BLOCK" ]]; then
+      _omz_title "$tab_title" "$window_title"
     else
       _omz_title "$@"
     fi
