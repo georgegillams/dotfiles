@@ -149,6 +149,17 @@ function error() {
   red "[ERROR] $@"
 }
 
+# Usage: run-hooks <array-name>
+# Calls each function named in the array, continuing past failures.
+# Returns non-zero if any hook failed.
+function run-hooks() {
+  local hook failed=0
+  for hook in "${(@P)1}"; do
+    "$hook" || { warn "Hook '$hook' failed"; failed=1; }
+  done
+  return $failed
+}
+
 . "/Users/george.gillams/Documents/github.com/georgegillams/dotfiles/system-install/00-setup-type.sh" >/dev/null
 info "Machine configuration: $setup_type"
 
@@ -223,9 +234,16 @@ endTime="$(gdate +%s%N | cut -b1-13)"
 info "Plugins loaded ($((endTime-startTime))ms)"
 startTime="$(gdate +%s%N | cut -b1-13)"
 
-# Sourced files append function names here to defer interactive startup checks
-# (e.g. "rotate tokens now?") until the shell has finished loading.
+# Sourced files append function names to these to extend the matching commands:
+#   startup_check_callbacks - deferred interactive checks (e.g. "rotate tokens now?")
+#                             run once the shell has finished loading
+#   daily_backup_hooks      - extra steps run by daily-backup
+#   rebuild_hooks           - extra steps run by zsh-rebuild
+# Entries are function names to call, never evaluated directly, to prevent
+# injection of arbitrary commands.
 startup_check_callbacks=()
+daily_backup_hooks=()
+rebuild_hooks=()
 
 # Because sourcing this can be noisy, route output to /dev/null
 source $ZSH/oh-my-zsh.sh >> /dev/null
@@ -243,8 +261,8 @@ source $USER_ZSH/kubectl.zsh
 if [[ -f $USER_ZSH/typeform.zsh ]]; then
   source $USER_ZSH/typeform.zsh
 fi
-if [[ -f "$HS_DRIVE/02_Areas/Apps/.zsh/hs.zsh" ]]; then
-  source "$HS_DRIVE/02_Areas/Apps/.zsh/hs.zsh"
+if [[ -f "$HS_DOTFILES/.zsh/hs.zsh" ]]; then
+  source "$HS_DOTFILES/.zsh/hs.zsh"
 fi
 
 alias tmux-kill-server='tmux kill-server'
@@ -495,7 +513,5 @@ export PATH="/Users/george.gillams/.rd/bin:$PATH"
 ### MANAGED BY RANCHER DESKTOP END (DO NOT EDIT)
 
 # Run deferred startup checks now that everything is loaded
-for _startup_check_callback in "${startup_check_callbacks[@]}"; do
-  "$_startup_check_callback"
-done
-unset _startup_check_callback startup_check_callbacks
+run-hooks startup_check_callbacks
+unset startup_check_callbacks

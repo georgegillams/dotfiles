@@ -67,8 +67,12 @@ func walk(_ root: AXUIElement, _ visit: (Node) -> Bool) {
     }
 }
 
+// Searches visible windows before minimised ones: while sharing, the minimised full meeting window still
+// exposes its buttons, but presses on it are ignored, so a match there must not shadow the compact view's.
 func find(_ app: AXUIElement, _ labels: [String]) -> (node: Node, window: AXUIElement)? {
-    for w in windows(app) {
+    let all = windows(app)
+    let ordered = all.filter { !isMinimized($0) } + all.filter(isMinimized)
+    for w in ordered {
         var found: Node?
         walk(w) { n in
             if buttonRoles.contains(n.role), labels.contains(where: { n.label.hasPrefix($0) }) {
@@ -104,6 +108,63 @@ func press(_ app: AXUIElement, _ labels: [String]) -> String {
     return "Pressed: \(n.label)"
 }
 
+func log(_ msg: String) {
+    FileHandle.standardError.write(("[close-flyout] " + msg + "\n").data(using: .utf8)!)
+}
+
+func parent(_ e: AXUIElement) -> AXUIElement? {
+    var v: AnyObject?
+    guard AXUIElementCopyAttributeValue(e, kAXParentAttribute as CFString, &v) == .success else { return nil }
+    return (v as! AXUIElement)
+}
+
+func actions(_ e: AXUIElement) -> [String] {
+    var names: CFArray?
+    guard AXUIElementCopyActionNames(e, &names) == .success else { return [] }
+    return names as? [String] ?? []
+}
+
+// The compact (sharing) view closes the reactions flyout after an item is picked; the full meeting view
+// leaves it open, which traps focus and breaks later presses. `sentinel` is a label that only shows while
+// the flyout is open. Each strategy below is tried in turn until the sentinel disappears.
+func closeReactionsFlyout(_ app: AXUIElement, sentinel: String) {
+    func isOpen() -> Bool {
+        Thread.sleep(forTimeInterval: 0.3)
+        return find(app, [sentinel]) != nil
+    }
+    guard isOpen() else { return log("closed by itself (or '\(sentinel)' not visible)") }
+
+    // 1. AXCancel on the flyout: walk up from the sentinel button to whichever ancestor supports it.
+    var e = find(app, [sentinel])?.node.element
+    for depth in 0..<12 {
+        guard let cur = e else { break }
+        if actions(cur).contains(kAXCancelAction),
+           AXUIElementPerformAction(cur, kAXCancelAction as CFString) == .success {
+            log("AXCancel on ancestor \(depth)")
+            if !isOpen() { return log("closed via AXCancel") }
+        }
+        e = parent(cur)
+    }
+
+    // 2. Press React again; in the older UI it toggled the flyout.
+    if find(app, ["React"]) != nil {
+        _ = press(app, ["React"])
+        if !isOpen() { return log("closed via React toggle") }
+    }
+
+    // 3. Escape. Electron ignores key events posted to a background process, so bring Teams forward and
+    //    send it through the HID tap, which is what a real key press goes through.
+    guard let teams = NSRunningApplication.runningApplications(withBundleIdentifier: "com.microsoft.teams2").first else { return }
+    teams.activate()
+    Thread.sleep(forTimeInterval: 0.2)
+    let escape: CGKeyCode = 53
+    for down in [true, false] {
+        CGEvent(keyboardEventSource: nil, virtualKey: escape, keyDown: down)?.post(tap: .cghidEventTap)
+    }
+    if !isOpen() { return log("closed via Escape") }
+    log("still open after all strategies")
+}
+
 func dumpButtons(_ app: AXUIElement) {
     for w in windows(app) {
         let n = node(w)
@@ -128,7 +189,20 @@ case "mute":
 case "unmute":
     if find(app, ["Mute mic"]) != nil { print("Already unmuted") } else { print(press(app, ["Unmute mic"])) }
 case "camera": print(press(app, ["Turn camera on", "Turn camera off"]))
-case "raise": print(press(app, ["Raise", "Lower"]))
+case "raise":
+    // The compact (sharing) view has its own Raise/Lower button; the full view now keeps it in the reactions flyout.
+    let handLabels = ["Raise", "Lower"]
+    if let n = find(app, handLabels), !isMinimized(n.window) {
+        print(press(app, handLabels))
+    } else {
+        withRestoredWindow(app, containing: ["React"]) {
+            print(press(app, ["React"]))
+            Thread.sleep(forTimeInterval: 0.7)
+            print(press(app, handLabels))
+            // The hand button's label flips once pressed, so watch a reaction to tell whether the flyout is open.
+            closeReactionsFlyout(app, sentinel: "Like")
+        }
+    }
 case "leave": withRestoredWindow(app, containing: ["Leave"]) { print(press(app, ["Leave"])) }
 case "start-share": print(press(app, ["Share"]))
 case "stop-share": print(press(app, ["Stop sharing", "Stop presenting"]))
@@ -147,7 +221,9 @@ case "react":
     withRestoredWindow(app, containing: ["React"]) {
         print(press(app, ["React"]))
         Thread.sleep(forTimeInterval: 0.7)
-        print(press(app, [args[args.startIndex + 1]]))
+        let reaction = args[args.startIndex + 1]
+        print(press(app, [reaction]))
+        closeReactionsFlyout(app, sentinel: reaction)
     }
 default: fail("Unknown command: \(cmd)")
 }
