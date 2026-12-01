@@ -91,12 +91,9 @@ alias system-wifi-off='networksetup -setairportpower Wi-Fi off'
 alias system-wifi-on='networksetup -setairportpower Wi-Fi on'
 alias system-wifi-reboot='run-raycast-script reset-wifi'
 function zsh-remove-term-from-history() { cat ~/.zsh_history | grep -v $@ > ~/.zsh_history_updated && sleep 2 && cp ~/.zsh_history_updated ~/.zsh_history && rm ~/.zsh_history_updated && echo "Quit iTerm to finish the job\!" }
-unalias zsh-rebuild 2>/dev/null
-function zsh-rebuild() {
-  (dotfiles-save-zshrc || true)
-  source ~/.zshrc
-  run-hooks rebuild_hooks
-}
+# Must stay an alias: sourcing ~/.zshrc inside a function makes its
+# `typeset -U path ...` declare empty function-local copies, wiping PATH/fpath.
+alias zsh-rebuild='source ~/.zshrc && (dotfiles-save-zshrc || true) && run-hooks rebuild_hooks'
 alias zsh-pull='(dotfiles-pull-zshrc || true) && source ~/.zshrc'
 alias tmux-rebuild='dotfiles-save-tmux-conf && cd - && tmux source-file ~/.tmux.conf'
 alias vim-rebuild='vim +"source ~/.vimrc" +PluginInstall +qall && dotfiles-save-vimrc && cd -'
