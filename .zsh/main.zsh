@@ -470,35 +470,47 @@ on-change-dir
 endTimeGlobal="$(gdate +%s%N | cut -b1-13)"
 info "Total time taken: $((endTimeGlobal-startTimeGlobal))ms"
 
-# Check if app update has been done in the last week
+function _done_within_week() {
+  local last="$1" one_week=$((7 * 24 * 60 * 60))
+  [[ -n "$last" ]] && (( $(date +%s) - last < one_week ))
+}
+
+function _update_is_recent() { _done_within_week "$(get-last-update)" }
+function _backup_is_recent() { _done_within_week "$(get-last-backup)" }
+
+# Startup checks only warn; they never prompt, so automated tab/command
+# launches aren't blocked. Run `fix-all` manually to perform overdue tasks.
 function _check_recent_update() {
-  local last_update one_week=$((7 * 24 * 60 * 60))
-  last_update="$(get-last-update)"
-  if [[ -n "$last_update" ]] && (( $(date +%s) - last_update < one_week )); then
+  if _update_is_recent; then
     success "Recent update done"
-    return
-  fi
-  box "UPDATE REQUIRED. RUN system-update-apps ASAP." | red-bg
-  if ask_yn "Run system-update-apps now?" n --continue-on-timeout; then
-    system-update-apps
+  else
+    box "UPDATE REQUIRED. RUN fix-all (or system-update-apps) ASAP." | red-bg
   fi
 }
 startup_check_callbacks+=(_check_recent_update)
 
-# Check if a backup has been done in the last week
 function _check_recent_backup() {
-  local last_backup one_week=$((7 * 24 * 60 * 60))
-  last_backup="$(get-last-backup)"
-  if [[ -n "$last_backup" ]] && (( $(date +%s) - last_backup < one_week )); then
+  if _backup_is_recent; then
     success "Recent backup done"
-    return
-  fi
-  box "BACKUP REQUIRED. RUN daily-backup ASAP." | red-bg
-  if ask_yn "Run daily-backup now?" n --continue-on-timeout; then
-    daily-backup
+  else
+    box "BACKUP REQUIRED. RUN fix-all (or daily-backup) ASAP." | red-bg
   fi
 }
 startup_check_callbacks+=(_check_recent_backup)
+
+# Run any overdue maintenance tasks
+function fix-all() {
+  if _update_is_recent; then
+    success "Recent update done"
+  else
+    system-update-apps
+  fi
+  if _backup_is_recent; then
+    success "Recent backup done"
+  else
+    daily-backup
+  fi
+}
 
 # PostgreSQL
 if [ -d "/opt/homebrew/opt/libpq/bin" ]; then

@@ -275,18 +275,38 @@ function cd-if-necessary() {
   fi
 }
 
+# Prints the origin remote of the current repo as <host>/<org>/<repo>, for either ssh or http remotes
+function _current-repo-remote-id() {
+  local url
+  url=$(git remote get-url origin 2>/dev/null) || return 1
+  url="${url%.git}"
+  url="${url#*://}"
+  url="${url#*@}"
+  print -r -- "${url/://}"
+}
+
+# Usage: clone-and-cd <method> <host> <org> <repo> [instance]
+# With an instance, the repo is cloned to ~/Documents/<host>/<org>/<instance>_<repo>.
+# Without one, if we're already in a clone of the repo, we go to its root instead.
 function clone-and-cd() {
-  method=$1
-  host=$2
-  org=$3
-  repo=$4
-  hostPath="$HOME/Documents/$host"
-  orgPath="$hostPath/$org"
-  repoDir="$repo"
-  if [[ -n "$INSTANCE" ]]; then
-    repoDir="${INSTANCE}_$repo"
+  local method=$1
+  local host=$2
+  local org=$3
+  local repo=$4
+  local instance=$5
+
+  if [[ -z "$instance" && "$(_current-repo-remote-id)" == "$host/$org/$repo" ]]; then
+    cd-if-necessary "$(git rev-parse --show-toplevel)"
+    return
   fi
-  repoPath="$orgPath/$repoDir"
+
+  local hostPath="$HOME/Documents/$host"
+  local orgPath="$hostPath/$org"
+  local repoDir="$repo"
+  if [[ -n "$instance" ]]; then
+    repoDir="${instance}_$repo"
+  fi
+  local repoPath="$orgPath/$repoDir"
   if [[ ! -d $repoPath ]]; then
     mkdir -p $orgPath
     cd-if-necessary $orgPath
@@ -299,51 +319,13 @@ function clone-and-cd() {
   cd-if-necessary $repoPath
 }
 
-# Set INSTANCE to work in a separate clone at ~/Documents/<host>/<org>/<INSTANCE>_<repo>
-function set-instance() {
-  if [[ -z "$1" ]]; then
-    echo "Usage: set-instance <name>"
-    return 1
-  fi
-  export INSTANCE="$1"
-
-  # cd back to home so that we don't confusingly remain in another instance's repo
-  cd ~/
-}
-
-function clear-instance() {
-  unset INSTANCE
-}
-
-# Prefixes a title with the current INSTANCE, or shows just the INSTANCE if the title is ~
-function _instance-title() {
-  local title="$1"
-  # Titles go through prompt expansion, so escape any % in the instance name
-  local instance="${INSTANCE//\%/%%}"
-
-  # Titles are prompt escapes (e.g. %~), so expand them to see what will be displayed
-  if [[ "${(%)title}" == "~" ]]; then
-    print -r -- "$instance"
-  else
-    print -r -- "$instance - $title"
-  fi
-}
-
-# Wrap oh-my-zsh's `title` so tab/window titles are prefixed with the current INSTANCE.
-# Rex ignores the tab title (OSC 1) and names its tabs from the window title (OSC 2),
-# so inside Rex the tab title is sent as the window title too.
+# Wrap oh-my-zsh's `title` for Rex, which ignores the tab title (OSC 1) and names its
+# tabs from the window title (OSC 2), so inside Rex the tab title is sent as the window title too.
 if (( $+functions[title] )) && (( ! $+functions[_omz_title] )); then
   functions -c title _omz_title
   function title {
-    local tab_title="$1"
-    local window_title="${2:-$1}"
     if [[ -n "$REX_BLOCK" ]]; then
-      window_title="$tab_title"
-    fi
-    if [[ -n "$INSTANCE" ]]; then
-      _omz_title "$(_instance-title "$tab_title")" "$(_instance-title "$window_title")"
-    elif [[ -n "$REX_BLOCK" ]]; then
-      _omz_title "$tab_title" "$window_title"
+      _omz_title "$1" "$1"
     else
       _omz_title "$@"
     fi
