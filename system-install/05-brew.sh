@@ -12,7 +12,7 @@ brew install --cask elgato-stream-deck
 brew install --cask figma
 brew install --cask firefox
 brew install --cask google-chrome
-brew install --cask iterm2
+# brew install --cask iterm2
 brew install --cask meetingbar
 brew install --cask obsidian
 brew install --cask raycast

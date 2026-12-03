@@ -91,7 +91,7 @@ if [[ $setup_type == "PERSONAL_SETUP_PROFILE_1" ]]; then
       rex send -b "$block" 'gwa && yarn gg-webapp-transpile:watch' && rex send-key -b "$block" enter
       return
     fi
-    osascript -e 'tell application "iTerm" to activate' -e 'tell application "System Events" to tell process "iTerm" to keystroke "t" using command down' -e 'tell application "System Events" to tell process "iTerm" to keystroke "gwa && yarn gg-webapp-transpile:watch"' -e 'tell application "System Events" to tell process "iTerm" to key code 52'
+    run-in-split-view 'gwa && yarn gg-webapp-transpile:watch'
   }
   alias gwa-start='gwa && gwa-start-transpile-watch-in-new-tab && yarn dev'
   alias gwas='gwa && PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true yarn gg-webapp-install && PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true yarn install && yarn prebuild'

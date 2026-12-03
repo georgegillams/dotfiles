@@ -25,13 +25,13 @@ function _rex-type-command() {
   rex send -b "$block" "$command" && rex send-key -b "$block" enter
 }
 
-# Usage: run-in-new-iterm some-command
+# Usage: run-in-new-terminal some-command
 # The command is passed via argv rather than interpolated into the AppleScript,
 # so quotes and backslashes in it need no escaping.
 # Inside Rex (REX_BLOCK set), a new Rex window (tab) is opened instead of iTerm.
-function run-in-new-iterm() {
+function run-in-new-terminal() {
   if [[ $# -eq 0 ]]; then
-    echo "Usage: run-in-new-iterm <command> [args...]" >&2
+    echo "Usage: run-in-new-terminal <command> [args...]" >&2
     return 1
   fi
   local command="$*"
@@ -59,14 +59,14 @@ APPLESCRIPT
 
 # Usage: run-in-split-view some-command
 # Inside Rex (REX_BLOCK set), splits the current pane and runs the command in the new
-# pane on the right. Elsewhere, falls back to run-in-new-iterm.
+# pane on the right. Elsewhere, falls back to run-in-new-terminal.
 function run-in-split-view() {
   if [[ $# -eq 0 ]]; then
     echo "Usage: run-in-split-view <command> [args...]" >&2
     return 1
   fi
   if [[ -z "$REX_BLOCK" ]]; then
-    run-in-new-iterm "$@"
+    run-in-new-terminal "$@"
     return
   fi
   local command="$*"
@@ -78,7 +78,7 @@ function run-in-split-view() {
 alias system-wifi-off='networksetup -setairportpower Wi-Fi off'
 alias system-wifi-on='networksetup -setairportpower Wi-Fi on'
 alias system-wifi-reboot='run-raycast-script reset-wifi'
-function zsh-remove-term-from-history() { cat ~/.zsh_history | grep -v $@ > ~/.zsh_history_updated && sleep 2 && cp ~/.zsh_history_updated ~/.zsh_history && rm ~/.zsh_history_updated && echo "Quit iTerm to finish the job\!" }
+function zsh-remove-term-from-history() { cat ~/.zsh_history | grep -v $@ > ~/.zsh_history_updated && sleep 2 && cp ~/.zsh_history_updated ~/.zsh_history && rm ~/.zsh_history_updated && echo "Quit terminal to finish the job\!" }
 # Must stay an alias: sourcing ~/.zshrc inside a function makes its
 # `typeset -U path ...` declare empty function-local copies, wiping PATH/fpath.
 alias zsh-rebuild='source ~/.zshrc && (dotfiles-save-zshrc || true) && run-hooks rebuild_hooks'
