@@ -174,6 +174,11 @@ if [[ $setup_type == "PERSONAL_SETUP_PROFILE_1" ]]; then
   alias netmon-deploy='netmon && rsync -avr -e "ssh -l pi" --exclude ".git" --exclude "node_modules" ./* pi@192.168.1.96:/home/pi/Documents/github.com/georgegillams/network-monitor'
   alias netmon-backup='curl http://192.168.1.96:3001/logs-raw > "$MY_PERSONAL_DRIVE/2_Areas/Network/Network logs/$(date).txt" && curl http://192.168.1.96:3001/ips > "$MY_PERSONAL_DRIVE/2_Areas/Network/Network logs/$(date)-ips.txt"'
 
+  alias home-control-pad='clone-and-cd-personal georgegillams home-control-pad'
+  alias home-control-pads='home-control-pad && yarn'
+  alias home-control-pado='home-control-pad && yarn dev'
+  alias home-control-pad-deploy='home-control-pad && rsync -avr -e "ssh -l pi" --exclude ".git" --exclude "node_modules" ./* pi@192.168.1.96:/home/pi/Documents/github.com/georgegillams/home-control-pad'
+
   alias petkit='clone-and-cd-personal georgegillams homebridge-petkit-platform'
   alias petkits='petkit && npm install'
   alias petkit-sync-master-with-original-repo='petkit && git fetch git@github.com:jubepue/homebridge-petkit-platform.git master && git checkout master && git reset --hard FETCH_HEAD'
