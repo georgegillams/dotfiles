@@ -177,7 +177,7 @@ if [[ $setup_type == "PERSONAL_SETUP_PROFILE_1" ]]; then
   alias home-control-pad='clone-and-cd-personal georgegillams home-control-pad'
   alias home-control-pads='home-control-pad && yarn'
   alias home-control-pado='home-control-pad && yarn dev'
-  alias home-control-pad-deploy='home-control-pad && rsync -avr -e "ssh -l pi" --exclude ".git" --exclude "node_modules" ./* pi@192.168.1.96:/home/pi/Documents/github.com/georgegillams/home-control-pad'
+  alias home-control-pad-deploy='home-control-pad && rsync -avr -e "ssh -l pi" --exclude ".git" --exclude "node_modules" --exclude "data.json" ./* pi@192.168.1.96:/home/pi/Documents/georgegillams/home-control-pad'
 
   alias petkit='clone-and-cd-personal georgegillams homebridge-petkit-platform'
   alias petkits='petkit && npm install'
