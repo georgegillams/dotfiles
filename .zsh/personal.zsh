@@ -354,6 +354,8 @@ if [[ $setup_type == "PERSONAL_SETUP_PROFILE_1" ]]; then
     copy-images-from-SD-given-directory "/Volumes/Untitled/Movies"
   }
 
+  alias sort-photos='zsh ~/Documents/github.com/georgegillams/dotfiles/scripts/sort-photos.sh'
+
   function cursor-backup() {
     . ~/Documents/github.com/georgegillams/dotfiles/system-install/00-setup-type.sh
     if [[ $setup_type == "WORK" ]]; then
