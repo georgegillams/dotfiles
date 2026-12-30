@@ -150,12 +150,17 @@ function error() {
 }
 
 # Usage: run-hooks <array-name>
-# Calls each function named in the array, continuing past failures.
+# Calls each function (or alias) named in the array, continuing past failures.
 # Returns non-zero if any hook failed.
 function run-hooks() {
   local hook failed=0
   for hook in "${(@P)1}"; do
-    "$hook" || { warn "Hook '$hook' failed"; failed=1; }
+    # "$hook" bypasses alias expansion, so run an alias's own definition instead
+    if (( $+aliases[$hook] )); then
+      eval "$aliases[$hook]" || { warn "Hook '$hook' failed"; failed=1; }
+    else
+      "$hook" || { warn "Hook '$hook' failed"; failed=1; }
+    fi
   done
   return $failed
 }
@@ -240,8 +245,8 @@ startTime="$(gdate +%s%N | cut -b1-13)"
 #   fix_all_callbacks       - fixes queued by startup checks, run by fix-all
 #   daily_backup_hooks      - extra steps run by daily-backup
 #   rebuild_hooks           - extra steps run by zsh-rebuild
-# Entries are function names to call, never evaluated directly, to prevent
-# injection of arbitrary commands.
+# Entries are function or alias names to call, never evaluated directly, to
+# prevent injection of arbitrary commands.
 startup_check_callbacks=()
 typeset -gU fix_all_callbacks=()
 daily_backup_hooks=()
