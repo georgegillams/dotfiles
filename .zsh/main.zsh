@@ -247,6 +247,13 @@ typeset -gU fix_all_callbacks=()
 daily_backup_hooks=()
 rebuild_hooks=()
 
+# Usage: fix-required <WHAT> <fix-function>
+# Warns that <WHAT> is required and queues <fix-function> for fix-all.
+function fix-required() {
+  box "$1 REQUIRED. RUN fix-all (or $2) ASAP." | red-bg
+  fix_all_callbacks+=("$2")
+}
+
 # Because sourcing this can be noisy, route output to /dev/null
 source $ZSH/oh-my-zsh.sh >> /dev/null
 
@@ -487,8 +494,7 @@ function _check_recent_update() {
   if _update_is_recent; then
     success "Recent update done"
   else
-    box "UPDATE REQUIRED. RUN fix-all (or system-update-apps) ASAP." | red-bg
-    fix_all_callbacks+=(system-update-apps)
+    fix-required "UPDATE" system-update-apps
   fi
 }
 startup_check_callbacks+=(_check_recent_update)
@@ -497,8 +503,7 @@ function _check_recent_backup() {
   if _backup_is_recent; then
     success "Recent backup done"
   else
-    box "BACKUP REQUIRED. RUN fix-all (or daily-backup) ASAP." | red-bg
-    fix_all_callbacks+=(daily-backup)
+    fix-required "BACKUP" daily-backup
   fi
 }
 startup_check_callbacks+=(_check_recent_backup)
