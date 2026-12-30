@@ -235,13 +235,15 @@ info "Plugins loaded ($((endTime-startTime))ms)"
 startTime="$(gdate +%s%N | cut -b1-13)"
 
 # Sourced files append function names to these to extend the matching commands:
-#   startup_check_callbacks - deferred interactive checks (e.g. "rotate tokens now?")
+#   startup_check_callbacks - deferred checks (e.g. "tokens need rotating?")
 #                             run once the shell has finished loading
+#   fix_all_callbacks       - fixes queued by startup checks, run by fix-all
 #   daily_backup_hooks      - extra steps run by daily-backup
 #   rebuild_hooks           - extra steps run by zsh-rebuild
 # Entries are function names to call, never evaluated directly, to prevent
 # injection of arbitrary commands.
 startup_check_callbacks=()
+typeset -gU fix_all_callbacks=()
 daily_backup_hooks=()
 rebuild_hooks=()
 
@@ -479,12 +481,14 @@ function _update_is_recent() { _done_within_week "$(get-last-update)" }
 function _backup_is_recent() { _done_within_week "$(get-last-backup)" }
 
 # Startup checks only warn; they never prompt, so automated tab/command
-# launches aren't blocked. Run `fix-all` manually to perform overdue tasks.
+# launches aren't blocked. Instead they queue their fix in fix_all_callbacks,
+# and `fix-all` runs them later without re-checking.
 function _check_recent_update() {
   if _update_is_recent; then
     success "Recent update done"
   else
     box "UPDATE REQUIRED. RUN fix-all (or system-update-apps) ASAP." | red-bg
+    fix_all_callbacks+=(system-update-apps)
   fi
 }
 startup_check_callbacks+=(_check_recent_update)
@@ -494,22 +498,20 @@ function _check_recent_backup() {
     success "Recent backup done"
   else
     box "BACKUP REQUIRED. RUN fix-all (or daily-backup) ASAP." | red-bg
+    fix_all_callbacks+=(daily-backup)
   fi
 }
 startup_check_callbacks+=(_check_recent_backup)
 
-# Run any overdue maintenance tasks
+# Run the fixes queued by startup checks
 function fix-all() {
-  if _update_is_recent; then
-    success "Recent update done"
-  else
-    system-update-apps
+  if (( ${#fix_all_callbacks} == 0 )); then
+    success "Nothing to fix"
+    return
   fi
-  if _backup_is_recent; then
-    success "Recent backup done"
-  else
-    daily-backup
-  fi
+  local -a pending=("${fix_all_callbacks[@]}")
+  fix_all_callbacks=()
+  run-hooks pending
 }
 
 # PostgreSQL
